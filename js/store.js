@@ -78,7 +78,7 @@ const Store = (() => {
 const Sync = (() => {
   const DATEI = 'akte.json', API = 'https://api.github.com';
   let conf = null, laeuft = null, nochmal = false, timer = 0, erste = 0;
-  const S = { zustand: 'aus', text: '', am: 0, on: null };
+  const S = { zustand: 'aus', text: '', am: 0, on: null, danach: null }; // danach: läuft nach jedem gelungenen Abgleich
   const melde = (z, t = '') => { S.zustand = z; S.text = t; S.on?.(); };
   const zu64 = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 32768) o += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(o); };
   const von64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
@@ -112,19 +112,26 @@ const Sync = (() => {
     }
     throw new Fehler('Ein anderes Gerät schreibt gerade. Der nächste Versuch folgt gleich.', 409);
   };
+  // Nur lesen: ein Ordner als Liste oder eine JSON-Datei aus dem Daten-Repository, null wenn es sie nicht gibt.
+  const lies = async pfad => {
+    const r = await ruf(`/repos/${conf.repo}/contents/${pfad}`); if (r.status === 404) return null;
+    if (!r.ok) throw new Fehler(`GitHub antwortet mit Fehler ${r.status}.`, r.status);
+    const j = await r.json(); return Array.isArray(j) ? j : JSON.parse(von64(j.content || ''));
+  };
   const jetzt = () => {
     clearTimeout(timer); timer = 0; erste = 0; if (!conf) return Promise.resolve(false);
     if (laeuft) { nochmal = true; return laeuft; }
     melde('laeuft');
     return laeuft = (async () => {
-      try { do { nochmal = false; await lauf(); } while (nochmal); S.am = Date.now(); await Store.setMeta('am', S.am); melde('ok'); return true; }
+      try { do { nochmal = false; await lauf(); } while (nochmal); S.am = Date.now(); await Store.setMeta('am', S.am); melde('ok'); S.danach?.(); return true; }
       catch (e) { if (e.s === 0) melde('offline'); else { melde('fehler', e.message || 'Der Abgleich ist fehlgeschlagen.'); if (e.s === 409) spaeter(20000); } return false; }
       finally { laeuft = null; }
     })();
   };
   // Nach Änderungen etwas warten, damit eine Übung nicht für jede Karte einzeln schreibt.
   const spaeter = (ms = 12000) => { if (!conf) return; erste ||= Date.now(); clearTimeout(timer); timer = setTimeout(jetzt, Math.max(0, Math.min(ms, erste + 90000 - Date.now()))); };
-  return Object.assign(S, {
+  // repo muss ein echter Getter bleiben: Object.assign würde nur den leeren Wert vom Start kopieren.
+  return Object.defineProperty(Object.assign(S, {
     async start() {
       conf = await Store.meta('sync').catch(() => null) || null; S.am = await Store.meta('am').catch(() => 0) || 0;
       Store.onChange = () => spaeter(); addEventListener('online', jetzt); addEventListener('offline', () => conf && melde('offline'));
@@ -143,6 +150,6 @@ const Sync = (() => {
       await Store.setMeta('sync', conf); return '';
     },
     async trennen() { conf = null; clearTimeout(timer); await Store.setMeta('sync', null); melde('aus'); },
-    jetzt, get repo() { return conf?.repo || ''; },
-  });
+    jetzt, lies,
+  }), 'repo', { get: () => conf?.repo || '' });
 })();

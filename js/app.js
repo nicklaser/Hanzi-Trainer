@@ -3,7 +3,7 @@ const App = (() => {
   const { esc, han, dayStr, dayDe, flat, level } = Core, $ = id => document.getElementById(id);
   const POS = { L: 'Links', R: 'Rechts', O: 'Oben', U: 'Unten', W: 'Rahmen', I: 'Innen', M: 'Mitte', S: 'Alleinstehend', X: 'Nicht sichtbar' };
   const STAND = ['neu', 'wird gelernt', 'bekannt', 'sitzt'];
-  const CFG = { neu: 10, arten: { r: true, w: true, h: true, z: true }, ret: .9, streng: 1.1, kai: false, pyzu: true, dezu: false, tippen: false, gruppe: 'rad', sort: 'neu' };
+  const CFG = { neu: 10, arten: { r: true, w: true, h: true, z: true }, ret: .9, streng: 1.1, kai: false, nachs: true, pyzu: true, dezu: false, tippen: false, gruppe: 'rad', sort: 'neu' };
   const ui = { tab: 'akte', rad: 0, such: '', allRad: false, zu: {} };
   let W = [], Z = new Map(), R = new Map(), bereit = false, dirty = false;
 
@@ -151,7 +151,7 @@ const App = (() => {
   // ---- Wort anlegen und bearbeiten
   const chBauen = async (w, py) => { const sy = py.trim().split(/\s+/), hs = han(w); return Promise.all(hs.map(async (c, i) => { const z = await Daten.zeichen(c).catch(() => null), p = sy.length === hs.length ? sy[i] : z?.les[0]?.[0] || ''; return z ? [c, z.n, z.pos, z.form, p] : [c, 0, 'X', '', p]; })); };
   const kapitel = () => [...new Set([...W.map(w => w.kap), 'Kap. 1', 'Kap. 2', 'Kap. 3', 'Kap. 4', 'Kap. 5', 'Kap. 6'].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
-  const letztes = () => [...W].sort((a, b) => b.t - a.t)[0]?.kap || '';
+  const letztes = () => W.filter(w => w.kap !== Texte.KAPITEL).sort((a, b) => b.t - a.t)[0]?.kap || '';
   const fNeu = () => fenster('Wort hinzufügen', el => { el.innerHTML = `<label class="feld">Suchen<input id="fsuch" type="search" data-i="fsuch" placeholder="电脑, diannao oder Computer" autocomplete="off" autocapitalize="off"></label><div id="ftreff"><p class="mut">Tippe Schriftzeichen, Pinyin ohne Töne oder ein deutsches oder englisches Wort.</p></div>`; $('fsuch').focus(); });
   let entw = null;
   const fForm = async (w, py, id) => {
@@ -185,7 +185,7 @@ const App = (() => {
       ${w.ex ? `<div class="karte"><span class="h" style="font-size:21px">${esc(w.ex[0])}</span> <button class="chip" data-a="sprich" data-x="${esc(w.ex[0])}">Anhören</button><br>${esc(w.ex[1])}</div>` : ''}
       <div style="display:grid;gap:8px">${[...new Set(han(w.w))].map(x => { const z = Z.get(x); return `<button class="zch" data-a="zeichen" data-x="${x}"><span class="h">${x}</span><span><b>${esc(z?.py || '')}</b><br><span class="kl">${z?.n ? `<span class="h">${rad(z.n).g}</span> ${esc(rad(z.n).de)}, ${POS[z.pos].toLowerCase()}` : ''}</span></span>${z?.n ? schema(z.pos) : ''}</button>`; }).join('')}</div>
       ${w.note ? `<p class="karte">${esc(w.note)}</p>` : ''}
-      <div class="karte"><h2>Lernstand</h2>${['r', 'w', 'h'].filter(a => c.arten[a]).map(a => { const s = w.srs?.[a]; return `<div class="reihe" style="padding:3px 0"><span class="punkt l${level(s)}"></span>${ART[a]}<span class="mut kl" style="margin-left:auto">${s ? (s.d <= Date.now() ? 'jetzt fällig' : 'wieder in ' + Core.span(s.d - Date.now())) + `, ${s.r}-mal geübt` : a === 'r' || !c.arten.r ? 'noch neu' : 'startet nach dem Lesen'}</span></div>`; }).join('')}</div>
+      <div class="karte"><h2>Lernstand</h2>${['r', 'w', 'h'].filter(a => c.arten[a]).map(a => { const s = a === 'r' && c.nachs ? Core.vorgezogen(w.srs?.r, w.nach) : w.srs?.[a]; return `<div class="reihe" style="padding:3px 0"><span class="punkt l${level(s)}"></span>${ART[a]}<span class="mut kl" style="margin-left:auto">${s ? (s.d <= Date.now() ? 'jetzt fällig' : 'wieder in ' + Core.span(s.d - Date.now())) + `, ${s.r}-mal geübt` : a === 'r' || !c.arten.r ? 'noch neu' : 'startet nach dem Lesen'}</span></div>`; }).join('')}</div>
       <div class="reihe"><span class="kl mut">${esc(w.kap || 'Ohne Kapitel')}, eingetragen am ${dayDe(dayStr(w.t))}</span><button class="b s weg" style="margin-left:auto" data-a="wweg" data-x="${esc(w.id)}">Löschen</button></div>`;
   });
   const fZeichen = c => fenster('Zeichen', async el => {
@@ -222,6 +222,7 @@ const App = (() => {
   const fEinst = () => fenster('Einstellungen', el => {
     const c = cfg(), k = (a, t, h, v) => `<label class="reihe" style="flex-wrap:nowrap;padding:8px 0;min-height:44px"><input type="checkbox" data-c="${a}" ${v ? 'checked' : ''}><span>${t}${h ? `<br><span class="kl mut">${h}</span>` : ''}</span></label>`;
     el.innerHTML = `<div><h3>Übungsarten</h3>${k('art-r', 'Lesen', 'Zeichen sehen, Aussprache und Bedeutung wissen', c.arten.r)}${k('art-w', 'Schreiben', 'Bedeutung sehen, Zeichen aus dem Kopf schreiben', c.arten.w)}${k('art-h', 'Hören und Töne', 'Wort hören, richtige Töne wählen', c.arten.h)}${k('art-z', 'Radikale', 'Zeichen sehen, Radikal wählen', c.arten.z)}${k('tippen', 'Pinyin beim Lesen eintippen', 'Zum Beispiel ni3 hao3 oder nǐ hǎo', c.tippen)}</div>
+      <div><h3>Lesetexte</h3>${k('nachs', 'Nachgeschlagene Wörter früher wiederholen', 'Sie kommen am nächsten Tag wieder, höchstens fünf pro Text. Als Fehler zählen sie nicht.', c.nachs)}</div>
       <div class="form"><label class="feld">Neue Karten pro Tag und Art<input type="number" min="0" max="100" data-c="neu" value="${c.neu}" inputmode="numeric"></label><label class="feld">Ziel beim Erinnern<select data-c="ret">${[[.85, '85 %, weniger Karten'], [.9, '90 %, empfohlen'], [.95, '95 %, viele Karten']].map(([v, t]) => `<option value="${v}" ${c.ret === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="feld">Genauigkeit beim Schreiben<select data-c="streng">${[[.8, 'Streng'], [1.1, 'Normal'], [1.5, 'Großzügig']].map(([v, t]) => `<option value="${v}" ${c.streng === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="feld">Schrift der Zeichen<select data-c="kai"><option value="">Druckschrift (黑体)</option><option value="1" ${c.kai ? 'selected' : ''}>Schulschrift (楷体)</option></select></label></div>
       <div id="esync">${eSync()}</div>
       <div><h3 style="margin-bottom:8px">Sicherung</h3><div class="reihe"><button class="b" data-a="export">Sicherung speichern</button><label class="b">Sicherung einlesen<input type="file" accept=".json,application/json" data-c="import" style="position:absolute;width:1px;height:1px;opacity:0"></label></div><p class="kl mut" style="margin-top:8px">Liest auch Sicherungen aus deiner alten Hanzi Radical Wiki. Vorhandene Wörter bleiben erhalten.</p></div>
@@ -241,7 +242,7 @@ const App = (() => {
   const toast = (t, l, f) => { const el = $('toast'); el.innerHTML = `<span>${esc(t)}</span>${l ? `<button>${esc(l)}</button>` : ''}`; if (l) el.querySelector('button').onclick = () => { el.hidden = true; f(); }; el.hidden = false; (dlg().open ? dlg() : document.body).append(el); clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, l ? 7000 : 2600); };
 
   // ---- Zeichnen
-  const V = { akte: vAkte, woerter: vWoerter, ueben: vUeben, suchen: vSuchen };
+  const V = { akte: vAkte, woerter: vWoerter, ueben: vUeben, texte: () => Texte.ansicht(), suchen: vSuchen };
   const ios = /iPhone|iPad/.test(navigator.userAgent) && navigator.standalone === false;
   const status = () => {
     const el = $('status'), t = Store.mode === 'fehler' ? 'Dieses Gerät erlaubt keinen Speicher, vielleicht wegen eines privaten Fensters. Änderungen gehen hier nicht.'
@@ -256,7 +257,7 @@ const App = (() => {
     status(); if (!bereit) return;
     rechne(); schrift(); kopf();
     if (!hart && (tippt() || dlg().open || !$('trainer').hidden)) { dirty = true; return; }
-    dirty = false; $('main').innerHTML = V[ui.tab]();
+    dirty = false; $('main').innerHTML = V[ui.tab](); if (ui.tab !== 'texte') Texte.verlassen();
   };
   const tab = (t, r) => { ui.tab = V[t] ? t : 'akte'; if (r !== undefined) ui.rad = r; try { const h = ui.tab === 'akte' && ui.rad ? 'radikal-' + ui.rad : ui.tab; if (location.hash !== '#' + h) history.replaceState(null, '', '#' + h); } catch (e) { } render(true); scrollTo(0, 0); };
   const vonHash = () => { const h = location.hash.slice(1), m = h.match(/^radikal-(\d+)$/); if (m && +m[1] >= 1 && +m[1] <= 214) { ui.tab = 'akte'; ui.rad = +m[1]; } else if (V[h]) ui.tab = h; };
@@ -277,6 +278,8 @@ const App = (() => {
     let d; try { d = JSON.parse(await f.text()); } catch (e) { toast('Diese Datei ist keine lesbare Sicherung.'); return; }
     if (d.app === 'hanzi-akte') {
       let n = 0; for (const c of ['words', 'rads', 'chars']) for (const [id, x] of d[c] || []) if (!Store.get(c, id) && x && typeof x === 'object') { if (Store.set(c, id, x)) n++; }
+      // Einstellungen und gelesene Texte: nur ergänzen, was auf diesem Gerät noch fehlt
+      for (const [id, x] of d.cfg || []) if (x && typeof x === 'object') { const da = Store.get('cfg', id); if (!da) Store.set('cfg', id, x); else { const fehlt = Object.fromEntries(Object.entries(x).filter(([k]) => !(k in da))); if (id !== 'main' && Object.keys(fehlt).length) Store.up('cfg', id, fehlt); } }
       toast(`${n} Einträge eingelesen. Vorhandene blieben unverändert.`);
     } else {
       const s = d.state || d; if (!Array.isArray(s.words) || !Array.isArray(s.radicals)) { toast('Diese Datei ist keine passende Sicherung.'); return; }
@@ -295,7 +298,7 @@ const App = (() => {
 
   // ---- Aktionen
   const A = {
-    tab: x => { if (x === 'akte' && ui.tab === 'akte') ui.rad = 0; ui.such = ui.tab === x ? ui.such : ''; tab(x); },
+    tab: x => { if (x === 'akte' && ui.tab === 'akte') ui.rad = 0; if (x === 'texte' && ui.tab === 'texte') Texte.zurListe(); ui.such = ui.tab === x ? ui.such : ''; tab(x); },
     rad: x => { F.length = 0; zeig(); tab('akte', +x); }, radzu: () => tab('akte', 0),
     auf: x => { if (auf([x])) neuZeigen(); }, aufalle: () => { if (auf(offen())) render(true); }, aufdiese: x => { if (auf(x.split(','))) fzu(); render(true); }, allev: () => { ui.alleV = true; render(true); },
     nicht: x => { const n = +x, o = Store.get('rads', n) || {}; if (Store.set('rads', n, { ...o, n, skip: true })) { rechne(); neuZeigen(); toast(`${rad(n).g} wird nicht mehr vorgeschlagen.`, 'Rückgängig', () => { Store.set('rads', n, { ...o, n, skip: false }); neuZeigen(); }); } },
@@ -329,7 +332,7 @@ const App = (() => {
   const C = {
     rmet: el => el.value && Store.up('rads', +el.dataset.x, { met: el.value }),
     zrad: el => { const c = el.dataset.x, n = +el.value; zset(c, { n, pos: Z.get(c)?.pos || 'X' }); rechne(); toast(`${c} steht jetzt unter ${rad(n).g}.`); zeig(); }, zpos: el => { const c = el.dataset.x; zset(c, { n: Z.get(c).n, form: Z.get(c).form, pos: el.value }); rechne(); toast('Platz geändert.'); zeig(); },
-    neu: el => setCfg({ neu: Math.max(0, Math.min(100, parseInt(el.value) || 0)) }), ret: el => setCfg({ ret: +el.value }), streng: el => setCfg({ streng: +el.value }), kai: el => { setCfg({ kai: !!el.value }); schrift(); }, tippen: el => setCfg({ tippen: el.checked }),
+    neu: el => setCfg({ neu: Math.max(0, Math.min(100, parseInt(el.value) || 0)) }), ret: el => setCfg({ ret: +el.value }), streng: el => setCfg({ streng: +el.value }), kai: el => { setCfg({ kai: !!el.value }); schrift(); }, tippen: el => setCfg({ tippen: el.checked }), nachs: el => setCfg({ nachs: el.checked }),
     import: el => el.files[0] && einlesen(el.files[0]),
   };
   ['r', 'w', 'h', 'z'].forEach(a => C['art-' + a] = el => setCfg({ arten: { [a]: el.checked } }));
@@ -349,7 +352,7 @@ const App = (() => {
     let br = matchMedia('(min-width:901px)'); br.addEventListener('change', () => render());
     Store.onError = t => toast(t); Store.on(() => render()); Sync.on = syncNeu; Offline.on = syncNeu;
     try { await Daten.init(); } catch (e) { $('main').innerHTML = '<div class="leer"><p>Die Radikaldaten laden nicht. Öffne die App einmal mit Internet.</p></div>'; Offline.start(); return; }
-    await Store.start(); bereit = true; render(true); Sync.start(); Offline.start();
+    await Store.start(); await Texte.start(); bereit = true; render(true); Sync.start(); Offline.start();
   };
-  return { start, cfg, plan, rad, akte, sprich, toast, render, schema, POS, ART, zset, fWort, get W() { return W; }, get Z() { return Z; }, rechne, fenster, fzu };
+  return { start, cfg, plan, rad, akte, sprich, toast, render, schema, POS, ART, zset, fWort, eintragen, chBauen, get W() { return W; }, get Z() { return Z; }, rechne, fenster, fzu };
 })();

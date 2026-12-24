@@ -1,0 +1,8 @@
+.DS_Store
+__pycache__/
+*.token
+# Persönliches gehört nur in das private Daten-Repository
+/akte*.json
+/hanzi-akte-*.json
+/texte/
+*entwurf*.json

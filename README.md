@@ -43,6 +43,21 @@ Haben beide Geräte offline etwas geändert, bleibt beides erhalten. Nur wenn da
 Andere Seiten unter `DEINNAME.github.io` könnten den Browser-Speicher mitlesen. Veröffentliche dort also nichts, dem du nicht vertraust.
 Geht ein Gerät verloren, lösche den Schlüssel auf GitHub.
 
+## 4. Lesetexte
+
+Die Texte liegen im **privaten** Repository im Ordner `texte/`, eine Datei pro Lieferung. Dieses öffentliche Repository enthält nie Texte,
+denn sie verraten deinen Wortschatz. Neue Datei hochladen: im privaten Repository *Add file > Upload files*, dabei muss sie im Ordner `texte` landen.
+Nach dem nächsten Abgleich steht sie in der App unter *Texte*, auch ohne Internet.
+
+Jeder Text muss vorher durch das Prüfskript. Es zerlegt ihn in Wörter, vergleicht sie mit deiner Akte und lehnt ihn ab, wenn zu viel unbekannt ist:
+
+```sh
+python3 werkzeug/texte_pruefen.py AKTE.json                             # Überblick: geübte, wackelige und neue Wörter
+python3 werkzeug/texte_pruefen.py AKTE.json ENTWURF.json AUSGABE.json   # prüfen und schreiben
+```
+
+Aufbau des Entwurfs und alle Grenzen stehen am Anfang des Skripts, die Grammatikwörter in `werkzeug/grammatik.json`.
+
 ## Etwas an der App ändern
 
 Nach jeder Änderung einmal ausführen, sonst merken die installierten Apps nichts davon:
@@ -63,6 +78,7 @@ Lokal testen: `python3 -m http.server` in diesem Ordner, dann <http://localhost:
 | `js/offline.js`, `sw.js` | Offline-Betrieb und Aktualisierung |
 | `js/app.js` | Akte, Wörter, Nachschlagen, Einstellungen |
 | `js/trainer.js` | Trainer und Schreibfeld |
+| `js/texte.js` | Lesetexte: Liste, Lesen, Nachschlagen |
 | `data/` | Radikale, Vorrat, Wörterbuch (`lex/`), Striche (`str/`) |
 
 Quellen und Lizenzen stehen in [LIZENZEN.md](LIZENZEN.md).

@@ -61,6 +61,12 @@ const Core = (() => {
   const preview = (c, ret, now = Date.now()) => [1, 2, 3, 4].map(g => grade(c, g, ret, now).d - now);
   const span = ms => { const m = Math.max(1, Math.round(ms / 6e4)); if (m < 60) return m + ' Min.'; const h = Math.round(m / 60); if (h < 24) return h + ' Std.'; const d = Math.round(h / 24); return d < 45 ? d + (d === 1 ? ' Tag' : ' Tage') : d < 540 ? Math.round(d / 30.4) + ' Mon.' : (d / 365).toFixed(1).replace('.', ',') + ' J.'; };
   const isDue = (c, now, eod) => c && (c.st === 2 ? c.d < eod : c.d <= now);
+  // Gilt ein Wort als geübt? Dieselbe Regel steht als geuebt() in werkzeug/texte_pruefen.py, bitte beide zusammen ändern.
+  // Wiederholkarte, die an einem späteren Tag als dem ersten gewusst wurde, oder gleich mit „Leicht“ begann (Stabilität ab 7 Tagen).
+  const geuebt = c => !!c && (c.st === 3 || (c.st === 2 && (dayStr(c.lr) > dayStr(c.f) || c.s >= 7)));
+  // Beim Lesen nachgeschlagen (Zeitpunkt nach): Die Karte wird schon am nächsten Tag fällig. Die gespeicherte Karte bleibt
+  // unverändert, deshalb kann ein Nachschlagen nie eine Wiederholung von einem anderen Gerät überschreiben.
+  const vorgezogen = (c, nach) => c?.st === 2 && nach > c.lr && tomorrow(nach) < c.d ? { ...c, d: tomorrow(nach) } : c;
   const level = c => !c ? 0 : c.st !== 2 ? 1 : c.s >= 21 ? 3 : 2; // neu, lernt, bekannt, sitzt
 
   /* words: [{id,w,srs}], chars: [{c,n,pos,srs}] mit aufgenommenem Radikal; cfg.arten {r,w,h,z}
@@ -80,7 +86,7 @@ const Core = (() => {
     for (const w of [...words].sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1))) {
       const s = w.srs || {}, open = !A.r || s.r?.st === 2;
       if (open) han(w.w).forEach(c => known.add(c));
-      each(w.id + ':r', 'r', s.r, true, w); each(w.id + ':w', 'w', s.w, open, w); each(w.id + ':h', 'h', s.h, open, w);
+      each(w.id + ':r', 'r', cfg.nachs ? vorgezogen(s.r, w.nach) : s.r, true, w); each(w.id + ':w', 'w', s.w, open, w); each(w.id + ':h', 'h', s.h, open, w);
     }
     for (const z of chars) if (z.n > 6 && !'XS'.includes(z.pos)) each('z:' + z.c, 'z', z.srs, known.has(z.c), z);
     const neu = fresh.filter(x => cap[x.art]-- > 0);
@@ -98,5 +104,5 @@ const Core = (() => {
   const merge = (a, b) => { const o = { ...a }; for (const k in b) o[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? merge(o[k], b[k]) : b[k]; return o; };
   const hex = s => [...s].map(c => c.codePointAt(0).toString(16)).join('');
   const wordId = (w, py) => hex(w) + '-' + (py.split(/\s+/).map(x => { const s = syl(x); return s.b.replace(/ü/g, 'v').replace(/[^a-z]/g, '') + s.t; }).join('') || 'x');
-  return { esc, isHan, han, dayStr, dayDe, tomorrow, syl, mark, flat, checkPinyin, toneOptions, grade, preview, span, isDue, level, plan, mix, suggest, merge, hex, wordId };
+  return { esc, isHan, han, dayStr, dayDe, tomorrow, syl, mark, flat, checkPinyin, toneOptions, grade, preview, span, isDue, geuebt, vorgezogen, level, plan, mix, suggest, merge, hex, wordId };
 })();
