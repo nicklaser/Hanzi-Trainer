@@ -4,7 +4,8 @@ const Daten = (() => {
   const hole = async url => {
     const u = `${url}?v=${VERSION.daten}`;
     for (let i = 0; ; i++) try { const r = await fetch(u); if (!r.ok) throw Error(r.status); return await r.json(); }
-    catch (e) { const r = await self.caches?.match(u, { ignoreVary: true }).catch(() => null); if (r) return r.json(); if (i > 1 || !navigator.onLine) throw e; await new Promise(r => setTimeout(r, 500 * (i + 1))); }
+    catch (e) { // ohne Netz auch die Fassung einer älteren Datenversion, zum Beispiel kurz nach einem Update
+      const r = await self.caches?.match(u, { ignoreVary: true }).catch(() => null) || await self.caches?.match(url, { ignoreVary: true, ignoreSearch: true }).catch(() => null); if (r) return r.json(); if (i > 1 || !navigator.onLine) throw e; await new Promise(r => setTimeout(r, 500 * (i + 1))); }
   };
   const json = url => {
     let p = cache.get(url); cache.delete(url);
@@ -12,6 +13,7 @@ const Daten = (() => {
     cache.set(url, p); const g = [...cache.keys()].filter(k => /lex|str/.test(k)); if (g.length > GROSS) cache.delete(g[0]);
     return p;
   };
+  let voll = false;
   const shard = c => c.codePointAt(0) % 16;
   const lex = c => json(`data/lex/${shard(c)}.json`);
   const api = {
@@ -20,7 +22,10 @@ const Daten = (() => {
       const r = await json('data/radikale.json');
       api.liste = r.rad; r.rad.forEach(x => api.rad[x.n] = x); api.verw = r.verw; api.bau = r.bau;
     },
-    vorrat: () => json('data/vorrat.json'), suche: () => json('data/suche.json'), teile: () => json('data/teile.json'),
+    vorrat: () => json('data/vorrat.json'), suche: () => json('data/suche.json'),
+    // Das ganze Wörterbuch als Suchtext (siehe suche.js). Bleibt nach dem ersten Mal im Arbeitsspeicher.
+    suchtext: () => json('data/suche_voll.json').then(t => { voll = true; return t; }), vollDa: () => voll,
+    teile: () => json('data/teile.json'),
     async striche(c) { return (await json(`data/str/${shard(c)}.json`))[c] || null; },
     // Zeichen: {n Radikal, pos, form, dec Zerlegung, s Striche, klang, sinn, lesungen}
     async zeichen(c) {

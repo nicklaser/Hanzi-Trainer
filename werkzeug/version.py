@@ -8,7 +8,8 @@ H = lambda ps: hashlib.sha256(b''.join(p.relative_to(R).as_posix().encode() + p.
 app = [R / x for x in ('index.html', 'manifest.webmanifest', 'font/kai.woff2')] + sorted((R / 'icons').iterdir()) + sorted((R / 'lib').glob('*.js')) + sorted(p for p in (R / 'js').glob('*.js') if p.name != 'version.js')
 vorlage = R / 'werkzeug' / 'sw.vorlage.js'
 d = H(daten); a = H(app + [vorlage] + daten)
-(R / 'js' / 'version.js').write_text('// Erzeugt von werkzeug/version.py\nconst VERSION = ' + json.dumps({'app': a, 'daten': d, 'dateien': {p.relative_to(R / 'data').as_posix(): p.stat().st_size for p in daten}}, separators=(',', ':')) + ';\n', encoding='utf-8')
+(R / 'js' / 'version.js').write_text('// Erzeugt von werkzeug/version.py\nconst VERSION = ' + json.dumps({'app': a, 'daten': d, 'dateien': {p.relative_to(R / 'data').as_posix(): p.stat().st_size for p in daten},
+    'pruef': {p.relative_to(R / 'data').as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()[:16] for p in daten}}, separators=(',', ':')) + ';\n', encoding='utf-8')
 liste = ['./'] + [p.relative_to(R).as_posix() for p in app if p.name != 'index.html'] + ['js/version.js']
 (R / 'sw.js').write_text(vorlage.read_text(encoding='utf-8').replace('__APP__', a).replace('__DATEIEN__', json.dumps(liste)), encoding='utf-8')
 print('App-Version', a, '| Daten', d)

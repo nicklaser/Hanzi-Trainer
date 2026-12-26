@@ -22,7 +22,7 @@ GitHub Pages braucht im kostenlosen Tarif ein öffentliches Repository. Öffentl
 1. Die Adresse in **Safari** öffnen.
 2. *Teilen > Zum Home-Bildschirm*, „Als Web-App öffnen“ eingeschaltet lassen, *Hinzufügen*.
 3. Die App **über das neue Symbol** öffnen und erst dort Wörter eintragen. Safari und das Symbol speichern getrennt.
-4. Mit WLAN geöffnet lassen, bis die Ladeanzeige verschwindet (etwa 26 MB). Unter *Einstellungen* steht dann „Alles liegt auf diesem Gerät“.
+4. Mit WLAN geöffnet lassen, bis die Ladeanzeige verschwindet (etwa 40 MB). Unter *Einstellungen* steht dann „Alles liegt auf diesem Gerät“.
 
 Auf dem Mac geht dasselbe in Safari mit *Ablage > Zum Dock hinzufügen*, oder du nutzt die Seite einfach im Browser.
 
@@ -74,6 +74,7 @@ Lokal testen: `python3 -m http.server` in diesem Ordner, dann <http://localhost:
 | `index.html` | Grundgerüst und Aussehen |
 | `js/core.js` | Pinyin, Wiederholung (FSRS), Kartenauswahl |
 | `js/daten.js` | Zugriff auf Wörterbuch und Strichdaten |
+| `js/suche.js` | Suche nach Schriftzeichen, Pinyin, Deutsch, Englisch. Suchliste: `werkzeug/suche_voll.py` erzeugt `data/suche_voll.json` |
 | `js/store.js` | Speicher auf dem Gerät und Abgleich mit GitHub |
 | `js/offline.js`, `sw.js` | Offline-Betrieb und Aktualisierung |
 | `js/app.js` | Akte, Wörter, Nachschlagen, Einstellungen |

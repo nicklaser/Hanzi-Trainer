@@ -124,23 +124,13 @@ const App = (() => {
     <section class="abschnitt"><h2>Zwölf Baupläne für Zeichen</h2><div class="bau">${Daten.bau.map(b => `<div><span class="h" style="display:block">${b[2]}</span><b>${esc(b[1])}</b><br>${esc(b[3])}</div>`).join('')}</div></section>
     <section class="abschnitt"><h2>Alle 214 Radikale</h2><p class="mut" style="margin:-6px 0 12px">Umrandet sind die Radikale in deiner Akte.</p>${[...new Set(Daten.liste.map(r => r.s))].sort((a, b) => a - b).map(s => `<h3 style="font-size:16px;margin:16px 0 8px">${s} ${s === 1 ? 'Strich' : 'Striche'}</h3><div class="g214">${Daten.liste.filter(r => r.s === s).map(r => `<button class="${akte(r.n) ? 'da' : ''}" data-a="rad" data-x="${r.n}"><span class="h">${r.g}</span>${esc(r.de.split(',')[0].split(' (')[0])}</button>`).join('')}</div>`).join('')}</section>`;
 
-  const suche = async q => {
-    q = q.trim(); if (!q) return [];
-    const idx = await Daten.suche(), hs = han(q).join('');
-    if (hs) {
-      const ex = (await Daten.wort(hs).catch(() => [])).map(x => [hs, x[0], x[1], x[2]]), rest = idx.filter(x => x[0] !== hs && x[0].includes(hs)).slice(0, 25);
-      const teil = ex.length || hs.length < 2 ? [] : idx.filter(x => x[0].length > 1 && hs.includes(x[0]));
-      return Object.assign([...ex, ...teil, ...rest], { eigen: ex.length ? '' : hs });
-    }
-    const f = flat(q).replace(/[1-5]/g, ''), l = q.toLowerCase(), wort = new RegExp('(^|[^a-zäöüß])' + l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-zäöüß])', 'i'), out = [];
-    idx.forEach((x, i) => {
-      const p = flat(x[1]), g = s => s.replace(/\([^)]*\)?/g, '').split(/;|,/).some(y => y.trim().toLowerCase() === l) ? 1 : wort.test(s.replace(/\([^)]*\)?/g, '')) ? 2 : wort.test(s) ? 4 : l.length > 3 && s.toLowerCase().includes(l) ? 5 : 9;
-      const r = Math.min(p === f ? 0 : f.length > 1 && p.startsWith(f) ? 3 : 9, g(x[2]), g(x[3]) + (g(x[3]) < 9 ? .5 : 0)); if (r < 9) out.push([r, i, x]);
-    });
-    return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 40).map(x => x[2]);
-  };
-  const treffer = (r, a) => (r.eigen ? `<button class="treff" data-a="${a}" data-x="${esc(r.eigen)}" data-y=""><span class="h">${esc(r.eigen)}</span><span>Nicht im Wörterbuch.<br><span class="mut kl">Trotzdem öffnen und selbst ausfüllen</span></span><span></span></button>` : '') + (r.map(x => { const da = W.some(w => w.w === x[0] && flat(w.py) === flat(x[1])); return `<button class="treff" data-a="${a}" data-x="${esc(x[0])}" data-y="${esc(x[1])}"><span class="h">${esc(x[0])}</span><span><b style="color:var(--blau)">${esc(x[1])}</b><br>${esc(x[2] || x[3])}</span><span class="kl mut">${da ? 'in deiner Akte' : ''}</span></button>`; }).join('') || (r.eigen ? '' : '<p class="mut" style="padding:12px 0">Nichts gefunden. Versuche Schriftzeichen, Pinyin ohne Töne oder ein deutsches Wort.</p>'));
-  const suchFeld = (id, aus, a) => { clearTimeout(suchFeld.t); suchFeld.t = setTimeout(async () => { const q = $(id)?.value || ''; try { const r = await suche(q); if ($(aus) && $(id).value === q) $(aus).innerHTML = q.trim() ? treffer(r, a) : ''; } catch (e) { if ($(aus)) $(aus).innerHTML = '<p class="hinweis">Das Wörterbuch lädt gerade nicht. Prüfe die Verbindung und tippe noch einmal.</p>'; } }, 180); };
+  const treffer = (r, a, leer = '<p class="mut" style="padding:12px 0">Nichts gefunden. Versuche Schriftzeichen, Pinyin ohne Töne oder ein deutsches Wort.</p>') => (r.eigen ? `<button class="treff" data-a="${a}" data-x="${esc(r.eigen)}" data-y=""><span class="h">${esc(r.eigen)}</span><span>Nicht im Wörterbuch.<br><span class="mut kl">Trotzdem öffnen und selbst ausfüllen</span></span><span></span></button>` : '') + (r.map(x => { const da = W.some(w => w.w === x[0] && flat(w.py) === flat(x[1])); return `<button class="treff" data-a="${a}" data-x="${esc(x[0])}" data-y="${esc(x[1])}"><span class="h">${esc(x[0])}</span><span><b style="color:var(--blau)">${esc(x[1])}</b><br>${esc(x[2] || x[3])}</span><span class="kl mut">${da ? 'in deiner Akte' : ''}</span></button>`; }).join('') || (r.eigen ? '' : leer));
+  const suchFeld = (id, aus, a) => { clearTimeout(suchFeld.t); suchFeld.t = setTimeout(async () => { const q = $(id)?.value || ''; try {
+      // Erst die häufigen Wörter zeigen, dann das ganze Wörterbuch dazunehmen. Beim ersten Mal muss es noch geladen werden.
+      const zeige = (r, hinweis = '') => { if ($(aus) && $(id).value === q) $(aus).innerHTML = q.trim() ? treffer(r, a, hinweis ? '' : undefined) + (hinweis && `<p class="kl mut" style="padding:12px 0">${hinweis}</p>`) : ''; };
+      const idx = await Daten.suche(); if (!Daten.vollDa()) zeige(await Suche.finde(q, idx, '', Daten.wort), 'Das ganze Wörterbuch wird geladen …');
+      const voll = await Daten.suchtext().catch(() => null); zeige(await Suche.finde(q, idx, voll || '', Daten.wort), voll === null ? 'Hier stehen nur häufige Wörter. Das ganze Wörterbuch ist noch nicht auf diesem Gerät, dafür braucht die App einmal Internet.' : '');
+    } catch (e) { if ($(aus)) $(aus).innerHTML = '<p class="hinweis">Das Wörterbuch lädt gerade nicht. Prüfe die Verbindung und tippe noch einmal.</p>'; } }, 180); };
 
   // ---- Fenster (Stapel)
   const F = []; const dlg = () => $('fenster');
